@@ -1,0 +1,28 @@
+# Build output (CMake presets write to build/<preset>)
+build/
+Debug/
+Release/
+
+# Personal CMake presets (local compiler paths, extra build dirs)
+CMakeUserPresets.json
+
+# STM32CubeIDE: each user imports the CMake project locally
+.project
+.cproject
+.settings/
+.metadata/
+*.launch
+RemoteSystemsTempFiles/
+
+# Editors and language servers
+.cache/
+compile_commands.json
+.vscode/
+.idea/
+*.swp
+*~
+
+# OS clutter
+.DS_Store
+Thumbs.db
+desktop.ini

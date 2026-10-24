@@ -1,0 +1,6 @@
+CompileFlags:
+  CompilationDatabase: build/Debug
+  Remove: [--specs=*]
+Diagnostics:
+  Includes:
+    IgnoreHeader: [stm32l4xx_hal\.h, stm32l4xx.*]
