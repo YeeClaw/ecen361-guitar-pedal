@@ -1,0 +1,52 @@
+flowchart TB
+    subgraph LEGEND["Execution context"]
+        direction LR
+        L1["Interrupt context<br/>fast, never blocks"]:::isr
+        L2["Main loop<br/>may block"]:::main
+        L3["Called from both"]:::shared
+    end
+
+    subgraph APP["Application"]
+        SM["Looper state machine<br/>idle / record / play / overdub"]:::main
+    end
+
+    subgraph SVC["Services"]
+        LE["Loop engine<br/>loop position, overdub mix"]:::isr
+        SS["Storage streamer<br/>record FIFO + playback FIFO"]:::main
+        GD["Gesture detector<br/>debounce, tap/hold timing<br/>(1 ms tick ISR)"]:::isr
+        EQ[("Event queue")]:::shared
+        LED["Status LEDs"]:::main
+    end
+
+    subgraph DRV["Drivers"]
+        AIO["Audio I/O<br/>TIM6 TRGO → ADC + DAC, circular DMA"]:::isr
+        SD["SD card<br/>SPI + DMA, FatFS"]:::main
+        GPIO["GPIO<br/>footswitch in, LEDs out"]:::shared
+    end
+
+    HAL["STM32 HAL (CubeMX generated)"]:::shared
+
+    %% Controls: ISR side produces events, main loop consumes them
+    GD -. "read footswitch" .-> GPIO
+    GD -. "EVT_TAP / EVT_DOUBLE / EVT_HOLD<br/>+ sample index" .-> EQ
+    EQ -- "pop event" --> SM
+    SM -- "start/stop record, play, clear" --> LE
+    SM -- "state changed" --> LED
+
+    %% Real-time audio path (ISR context)
+    AIO -. "half/full DMA callback" .-> LE
+    LE -. "block to record FIFO" .-> SS
+    SS -. "block from playback FIFO" .-> LE
+    LE -. "fill DAC buffer" .-> AIO
+
+    %% Main-loop work
+    SS -- "write_block / read_block" --> SD
+    LED -- "set pins" --> GPIO
+
+    AIO --> HAL
+    SD --> HAL
+    GPIO --> HAL
+
+    classDef isr fill:#FAECE7,stroke:#993C1D,color:#4A1B0C,stroke-dasharray:5 5
+    classDef main fill:#E1F5EE,stroke:#0F6E56,color:#04342C
+    classDef shared fill:#F1EFE8,stroke:#5F5E5A,color:#2C2C2A
