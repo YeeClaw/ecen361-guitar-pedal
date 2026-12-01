@@ -175,7 +175,60 @@ DSTATUS SD_status(BYTE lun)
 }
 
 /* USER CODE BEGIN beforeReadSection */
-/* can be used to modify previous code / undefine following code / add new code */
+/*
+ * Replacement SD_read() and SD_write(). The generated SD_read() clears
+ * ReadStatus only after it starts the DMA, so a transfer that completes
+ * first (for example while the audio interrupt preempts this code) is lost
+ * and the read waits out SD_TIMEOUT (30 s). These versions clear the flag
+ * before the transfer starts and return at once when the HAL reports an
+ * error. The generated functions below are renamed out of the way with
+ * #define and are never called.
+ */
+static volatile uint8_t XferError = 0;
+
+static DRESULT SD_WaitTransfer(volatile UINT* done)
+{
+  uint32_t start = HAL_GetTick();
+  while ((*done == 0) && (XferError == 0))
+  {
+    if ((HAL_GetTick() - start) >= SD_TIMEOUT)
+    {
+      return RES_ERROR;
+    }
+  }
+  if (XferError != 0)
+  {
+    return RES_ERROR;
+  }
+  start = HAL_GetTick();
+  while ((HAL_GetTick() - start) < SD_TIMEOUT)
+  {
+    if (BSP_SD_GetCardState() == SD_TRANSFER_OK)
+    {
+      return RES_OK;
+    }
+  }
+  return RES_ERROR;
+}
+
+DRESULT SD_read(BYTE lun, BYTE* buff, DWORD sector, UINT count)
+{
+  (void)lun;
+  if (SD_CheckStatusWithTimeout(SD_TIMEOUT) < 0)
+  {
+    return RES_ERROR;
+  }
+  ReadStatus = 0;
+  XferError  = 0;
+  if (BSP_SD_ReadBlocks_DMA((uint32_t*)buff, (uint32_t)sector, count) != MSD_OK)
+  {
+    return RES_ERROR;
+  }
+  return SD_WaitTransfer(&ReadStatus);
+}
+
+#define SD_read SD_read_cubemx_unused
+DRESULT SD_read_cubemx_unused(BYTE lun, BYTE* buff, DWORD sector, UINT count);
 /* USER CODE END beforeReadSection */
 /**
   * @brief  Reads Sector(s)
@@ -296,7 +349,28 @@ DRESULT SD_read(BYTE lun, BYTE *buff, DWORD sector, UINT count)
 }
 
 /* USER CODE BEGIN beforeWriteSection */
-/* can be used to modify previous code / undefine following code / add new code */
+#undef SD_read
+
+#if _USE_WRITE == 1
+DRESULT SD_write(BYTE lun, const BYTE* buff, DWORD sector, UINT count)
+{
+  (void)lun;
+  if (SD_CheckStatusWithTimeout(SD_TIMEOUT) < 0)
+  {
+    return RES_ERROR;
+  }
+  WriteStatus = 0;
+  XferError   = 0;
+  if (BSP_SD_WriteBlocks_DMA((uint32_t*)buff, (uint32_t)sector, count) != MSD_OK)
+  {
+    return RES_ERROR;
+  }
+  return SD_WaitTransfer(&WriteStatus);
+}
+#endif
+
+#define SD_write SD_write_cubemx_unused
+DRESULT SD_write_cubemx_unused(BYTE lun, const BYTE* buff, DWORD sector, UINT count);
 /* USER CODE END beforeWriteSection */
 /**
   * @brief  Writes Sector(s)
@@ -417,7 +491,7 @@ DRESULT SD_write(BYTE lun, const BYTE *buff, DWORD sector, UINT count)
 #endif /* _USE_WRITE == 1 */
 
 /* USER CODE BEGIN beforeIoctlSection */
-/* can be used to modify previous code / undefine following code / add new code */
+#undef SD_write
 /* USER CODE END beforeIoctlSection */
 /**
   * @brief  I/O control operation
@@ -512,6 +586,17 @@ void BSP_SD_ErrorCallback(void)
 {
 }
 */
+/* A transfer error ends the wait in SD_WaitTransfer() at once. */
+void BSP_SD_AbortCallback(void)
+{
+  XferError = 1;
+}
+
+void HAL_SD_ErrorCallback(SD_HandleTypeDef *hsd)
+{
+  (void)hsd;
+  XferError = 1;
+}
 /* USER CODE END ErrorAbortCallbacks */
 
 /* USER CODE BEGIN lastSection */

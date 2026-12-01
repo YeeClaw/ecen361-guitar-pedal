@@ -45,6 +45,15 @@ target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
 # Add sources to executable
 target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user sources here
+    Core/Src/audio_io.c
+    Core/Src/event_queue.c
+    Core/Src/gesture.c
+    Core/Src/loop_engine.c
+    Core/Src/looper.c
+    Core/Src/looper_app.c
+    Core/Src/sd_dma_fix.c
+    Core/Src/status_led.c
+    Core/Src/storage.c
 )
 
 # Add include paths
