@@ -119,30 +119,31 @@ flowchart TB
     end
 
     subgraph APP["Application"]
-        SM["Looper state machine<br/>idle / record / play / overdub"]:::main
+        SM["Looper state machine<br/>empty / record / play / overdub / stopped"]:::main
     end
 
     subgraph SVC["Services"]
-        LE["Loop engine<br/>loop position, overdub mix"]:::isr
-        SS["Storage streamer<br/>record FIFO + playback FIFO"]:::main
-        GD["Gesture detector<br/>debounce, tap/hold timing<br/>(1 ms tick ISR)"]:::isr
+        LE["Loop engine<br/>input filter, loop position,<br/>overdub mix, soft clip"]:::isr
+        SS["Storage streamer<br/>record FIFO (500 ms hold) + playback FIFO<br/>in-place overdub in LOOP.RAW"]:::main
+        GD["Gesture detector<br/>latching switch: debounce,<br/>tap / double tap (TIM7 1 ms ISR)"]:::isr
         EQ[("Event queue")]:::shared
-        LED["Status LEDs"]:::main
+        LED["Status LED<br/>blink pattern per state"]:::main
     end
 
     subgraph DRV["Drivers"]
         AIO["Audio I/O<br/>TIM6 TRGO → ADC + DAC, circular DMA"]:::isr
-        SD["SD card<br/>SPI + DMA, FatFS"]:::main
-        GPIO["GPIO<br/>footswitch in, LEDs out"]:::shared
+        SD["SD card<br/>SDMMC1 1-bit + DMA, FatFS"]:::main
+        GPIO["GPIO<br/>footswitch PB0 in, LD2 PA5 out"]:::shared
     end
 
     HAL["STM32 HAL (CubeMX generated)"]:::shared
 
     %% Controls: ISR side produces events, main loop consumes them
     GD -. "read footswitch" .-> GPIO
-    GD -. "EVT_TAP / EVT_DOUBLE / EVT_HOLD<br/>+ sample index" .-> EQ
+    GD -. "EVT_TAP / EVT_DOUBLE<br/>+ sample index" .-> EQ
     EQ -- "pop event" --> SM
-    SM -- "start/stop record, play, clear" --> LE
+    SM -- "play, stop" --> LE
+    SM -- "record / overdub intervals, clear" --> SS
     SM -- "state changed" --> LED
 
     %% Real-time audio path (ISR context)
