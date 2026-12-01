@@ -22,6 +22,7 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+#include "looper_app.h"
 
 /* USER CODE END Includes */
 
@@ -130,12 +131,14 @@ int main(void)
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
+  looper_app_init();
   while (1)
   {
 
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+    looper_app_poll();
   }
   /* USER CODE END 3 */
 }
